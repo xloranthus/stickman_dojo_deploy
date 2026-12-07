@@ -1,12 +1,41 @@
-version: '3.8'
-
+# Lokális fejlesztés: docker compose up -d --build
+#   Backend API:  http://localhost:8000
+#   Swagger UI:   http://localhost:8000/docs
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: stickman_db
+    environment:
+      POSTGRES_USER: stickman
+      POSTGRES_PASSWORD: stickman
+      POSTGRES_DB: stickman_dojo
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stickman -d stickman_dojo"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
   backend:
     build: ./backend
     container_name: stickman_backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
     environment:
-      - PYTHONUNBUFFERED=1
+      DATABASE_URL: postgresql+psycopg://stickman:stickman@db:5432/stickman_dojo
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      SECRET_KEY: dev-secret-change-me
+      REQUIRE_PLAYER_TOKENS: "false"
+      PYTHONUNBUFFERED: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

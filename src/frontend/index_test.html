@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body{
+            margin: 0;
+            background-color: black;
+            overflow: hidden;
+        }
+        #game-container{
+            position: absolute;
+            transform-origin: top left;
+        }
+        #game{
+            display: block;
+            background-color: beige;
+        }
+        #start-btn{
+            position: absolute;
+            top: 300px;
+            /*left: 640px;*/
+        }
+        #player-name{
+            position: absolute;
+            top: 350px;
+            /*left: 640px;*/
+        }
+    </style>
+    <script>
+
+        const GAME_WIDTH = 1200;
+        const GAME_HEIGHT = 600;
+
+        function centerHorizontally(){
+            const ids = ["start-btn", "player-name"];
+            const els = ids.map(id => document.getElementById(id));
+            els.forEach(el => {el.style.left = `${GAME_WIDTH / 2 - el.offsetWidth / 2}px`;});
+        }
+
+        function resize(){
+            const scaleX = window.innerWidth / GAME_WIDTH;
+            const scaleY = window.innerHeight / GAME_HEIGHT;
+            const scale = Math.min(scaleX, scaleY);
+
+            const gameContainer = document.getElementById("game-container");
+
+            gameContainer.style.transform = `scale(${scale})`;
+
+            const canvas = document.getElementById("game");
+            let scaledWidth = GAME_WIDTH * scale;
+            let scaledHeight = GAME_HEIGHT * scale;
+            scaledWidth = canvas.getBoundingClientRect().width;
+            scaledHeight = canvas.getBoundingClientRect().height;
+
+            gameContainer.style.marginLeft = `${(window.innerWidth - scaledWidth) / 2}px`;
+            gameContainer.style.marginTop = `${(window.innerHeight - scaledHeight) / 2}px`;
+
+            centerHorizontally();
+        }
+
+        function init(){
+
+            const canvas = document.getElementById("game");
+            canvas.width = GAME_WIDTH;
+            canvas.height = GAME_HEIGHT;
+
+            resize();
+            window.addEventListener('resize', resize);
+        }
+    </script>
+</head>
+<body onload="init()">
+    <div id="game-container">
+        <canvas id="game"></canvas>
+        <input type="text" name="player-name" id="player-name">
+        <button id="start-btn">Start</button>
+    </div>
+</body>
+</html>
+
+
+

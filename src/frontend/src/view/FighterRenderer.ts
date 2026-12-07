@@ -9,13 +9,55 @@ export interface FighterRenderState extends ControlledFighter {
   readonly width?: number;
   readonly height?: number;
   readonly attackProgress?: number;
+  readonly invulnerabilitySeconds?: number;
+  readonly doubleDamageSeconds?: number;
+  readonly manaRegenSeconds?: number;
 }
+
+export type SpriteKey = 'head' | 'head2' | 'body'  | 'standing'| 'w1' | 'w2' | 'jumping' | 'slash' | 'block';
+
+const DEFAULT_SPRITE_PATHS: Record<SpriteKey, string> = {
+  head: new URL('./assets/fighter/head.png', import.meta.url).href,
+  head2: new URL('./assets/fighter/head2.png', import.meta.url).href,
+  body: new URL('./assets/fighter/body.png', import.meta.url).href,
+  standing: new URL('./assets/fighter/standing.png', import.meta.url).href,
+  w1: new URL('./assets/fighter/w1.png', import.meta.url).href,
+  w2: new URL('./assets/fighter/w2.png', import.meta.url).href,
+  jumping: new URL('./assets/fighter/jumping.png', import.meta.url).href,
+  slash: new URL('./assets/fighter/slash.png', import.meta.url).href,
+  block: new URL('./assets/fighter/block.png', import.meta.url).href,
+};
 
 const DEFAULT_WIDTH = 34;
 const DEFAULT_HEIGHT = 76;
+const WALK_FRAME_DURATION_MS = 140;
 
-/** Draws a fighter from its current read-only model state. */
 export class FighterRenderer {
+  private static readonly INSTANCE = new FighterRenderer();
+  public static get instance(): FighterRenderer {
+    return FighterRenderer.INSTANCE;
+  }
+
+  private readonly images = new Map<SpriteKey, HTMLImageElement>();
+  private readonly walkingStartedAt = new WeakMap<object, number>();
+
+  private constructor() {}
+
+public preload(): Promise<void[]> {
+  const entries = Object.entries(DEFAULT_SPRITE_PATHS) as [SpriteKey, string][];
+  return Promise.all(
+    entries.map(([key, src]) => new Promise<void>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        this.images.set(key, img);
+        resolve();
+      };
+      img.onerror = () => resolve();
+      img.src = src;
+    })),
+  );
+}
+
   draw(fighter: ControlledFighter, ctx: CanvasRenderingContext2D): void {
     if (!this.hasRenderState(fighter)) {
       throw new Error(
@@ -36,7 +78,8 @@ export class FighterRenderer {
     const state = fighter.currentState.toLowerCase();
     const attacking = state.includes('attack') || state.includes('slash');
     const blocking = state.includes('block');
-    const hurt = state.includes('hit') || state.includes('hurt');
+    const walking = state.includes('walk');
+    const jumping = state.includes('jump');
 
     ctx.save();
     try {
@@ -47,106 +90,142 @@ export class FighterRenderer {
       ctx.fillStyle = '#ffffff';
       ctx.fillText(fighter.name, 0, -height - 12);
 
-      ctx.scale(facing, 1);
-      ctx.strokeStyle = fighter.color;
-      ctx.fillStyle = fighter.color;
-      ctx.lineWidth = Math.max(3, width * 0.13);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      const effects = [
+        { seconds: fighter.invulnerabilitySeconds ?? 0, color: '#a855f7', label: 'SHIELD' },
+        { seconds: fighter.doubleDamageSeconds ?? 0, color: '#ef4444', label: '2× DMG' },
+        { seconds: fighter.manaRegenSeconds ?? 0, color: '#38bdf8', label: 'MANA' },
+      ].filter(effect => effect.seconds > 0);
+      effects.forEach((effect, index) => {
+        ctx.fillStyle = effect.color;
+        ctx.fillText(`${effect.label} ${effect.seconds.toFixed(1)}s`, 0, -height - 28 - index * 15);
+        ctx.strokeStyle = effect.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-width / 2 - 5 - index * 4, -height - 5 - index * 4,
+          width + 10 + index * 8, height + 10 + index * 8);
+      });
 
-      this.drawHead(ctx, height);
-      this.drawBody(ctx, height, hurt);
-      if (blocking) {
-        this.drawBlockPose(ctx, height);
-      } else if (attacking) {
-        this.drawSlashAnimation(ctx, height, fighter.attackProgress ?? 0.5);
+      ctx.scale(facing, 1);
+      
+      const attackProgress = fighter.attackProgress ?? 0.5;
+      const lungeX = attacking
+        ? Math.max(0, Math.min(1, attackProgress)) * 10
+        : 0;
+
+      if (walking && !blocking && !attacking) {
+        this.drawHead(ctx, height, fighter.id, 0);
+        this.drawBody(ctx, height, 0);
+        this.drawWalkingAnimation(ctx, height, fighter);
       } else {
-        this.drawStandingPose(ctx, height);
+        this.walkingStartedAt.delete(fighter);
+        this.drawHead(ctx, height, fighter.id, lungeX);
+        this.drawBody(ctx, height, lungeX);
+        if (blocking) {
+          this.drawBlockPose(ctx, height);
+        } else if (attacking) {
+          this.drawSlashAnimation(ctx, height, attackProgress);
+        } else if (jumping) {
+          this.drawJumpingPose(ctx, height);
+        } else {
+          this.drawStandingPose(ctx, height);
+        }
       }
     } finally {
       ctx.restore();
     }
   }
 
-  private drawHead(ctx: CanvasRenderingContext2D, height: number): void {
-    ctx.beginPath();
-    ctx.arc(0, -height + 12, 9, 0, Math.PI * 2);
-    ctx.stroke();
+  private drawSprite(
+    ctx: CanvasRenderingContext2D,
+    key: SpriteKey,
+    centerX: number,
+    bottomY: number,
+    targetHeight: number,
+  ): boolean {
+    const img = this.images.get(key);
+    if (!img || !img.complete || img.naturalWidth === 0 || img.naturalHeight === 0) {
+      return false;
+    }
+
+    const aspect = img.naturalWidth / img.naturalHeight;
+    const drawHeight = targetHeight;
+    const drawWidth = targetHeight * aspect;
+
+    ctx.drawImage(
+      img,
+      centerX - drawWidth / 2,
+      bottomY - drawHeight,
+      drawWidth,
+      drawHeight,
+    );
+    return true;
   }
 
-  private drawBody(ctx: CanvasRenderingContext2D, height: number, hurt: boolean): void {
-    const shoulderY = -height + 26;
+  private drawHead(
+    ctx: CanvasRenderingContext2D,
+    height: number,
+    fighterId: number,
+    lungeX: number,
+  ): void {
+    const headHeight = height * 0.25;
+    const headBottomY = -height + headHeight;
+    const headKey: SpriteKey = fighterId === 2 ? 'head2' : 'head';
+    if (this.drawSprite(ctx, headKey, lungeX, headBottomY, headHeight)) {
+      return;
+    }
+
+  }
+
+  private drawBody(ctx: CanvasRenderingContext2D, height: number, lungeX: number): void {
+    const bodyHeight = height * 0.35;
     const hipY = -height * 0.43;
-    ctx.beginPath();
-    ctx.moveTo(0, -height + 22);
-    ctx.lineTo(hurt ? -4 : 0, hipY);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-12, shoulderY);
-    ctx.lineTo(0, shoulderY + 4);
-    ctx.lineTo(12, shoulderY);
-    ctx.stroke();
+    if (this.drawSprite(ctx, 'body', lungeX, hipY, bodyHeight)) {
+      return;
+    }
   }
 
   private drawStandingPose(ctx: CanvasRenderingContext2D, height: number): void {
-    const shoulderY = -height + 27;
-    const hipY = -height * 0.43;
-    ctx.beginPath();
-    ctx.moveTo(-10, shoulderY + 2);
-    ctx.lineTo(-16, -height * 0.57);
-    ctx.lineTo(-12, -height * 0.38);
-    ctx.moveTo(10, shoulderY + 2);
-    ctx.lineTo(16, -height * 0.57);
-    ctx.lineTo(12, -height * 0.38);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(-10, -height * 0.2);
-    ctx.lineTo(-13, 0);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(10, -height * 0.2);
-    ctx.lineTo(13, 0);
-    ctx.stroke();
+    if (this.drawSprite(ctx, 'standing', 0, 0, height)) {
+      return;
+    }
+  }
+
+  private drawJumpingPose(ctx: CanvasRenderingContext2D, height: number): void {
+    if (this.drawSprite(ctx, 'jumping', 0, 0, height)) {
+      return;
+    }
+    this.drawStandingPose(ctx, height);
+  }
+
+  private drawWalkingAnimation(
+    ctx: CanvasRenderingContext2D,
+    height: number,
+    fighter: FighterRenderState,
+  ): void {
+    let startedAt = this.walkingStartedAt.get(fighter);
+    if (startedAt === undefined) {
+      startedAt = performance.now();
+      this.walkingStartedAt.set(fighter, startedAt);
+    }
+
+    const frames: readonly SpriteKey[] = ['standing', 'w1', 'w2'];
+    const frameIndex = Math.floor((performance.now() - startedAt) / WALK_FRAME_DURATION_MS) % frames.length;
+    if (!this.drawSprite(ctx, frames[frameIndex], 0, 0, height)) {
+      this.drawStandingPose(ctx, height);
+    }
   }
 
   private drawSlashAnimation(ctx: CanvasRenderingContext2D, height: number, progress: number): void {
-    const shoulderY = -height + 27;
-    const hipY = -height * 0.43;
     const amount = Math.max(0, Math.min(1, progress));
-    ctx.beginPath();
-    ctx.moveTo(10, shoulderY + 2);
-    ctx.lineTo(22 + amount * 12, shoulderY - 5);
-    ctx.moveTo(-10, shoulderY + 2);
-    ctx.lineTo(-16, -height * 0.57);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(-9, -height * 0.2);
-    ctx.lineTo(-12, 0);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(10, -height * 0.2);
-    ctx.lineTo(13, 0);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#ffe27a';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(26, shoulderY - 3, 18, -Math.PI * 0.8, Math.PI * (0.25 + amount * 0.4));
-    ctx.stroke();
+    const lungeX = amount * 10;
+    if (this.drawSprite(ctx, 'slash', lungeX, 0, height)) {
+      return;
+    }
   }
 
   private drawBlockPose(ctx: CanvasRenderingContext2D, height: number): void {
-    const shoulderY = -height + 27;
-    const hipY = -height * 0.43;
-    ctx.beginPath();
-    ctx.moveTo(10, shoulderY + 2);
-    ctx.lineTo(18, -height + 18);
-    ctx.lineTo(4, -height + 10);
-    ctx.moveTo(-10, shoulderY + 2);
-    ctx.lineTo(-18, -height * 0.57);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(-9, -height * 0.2);
-    ctx.lineTo(-12, 0);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(9, -height * 0.2);
-    ctx.lineTo(12, 0);
-    ctx.stroke();
+    if (this.drawSprite(ctx, 'block', 0, 0, height)) {
+      return;
+    }
   }
 
   private hasRenderState(fighter: ControlledFighter): fighter is FighterRenderState {

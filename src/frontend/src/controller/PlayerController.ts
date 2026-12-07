@@ -39,11 +39,11 @@ export class PlayerController {
     }
 
     // Special attacks fire once per press, even if that press happened while blocking.
-    // const special = input.consume(bindings.specialAttack);
+    const special = input.consume(bindings.specialAttack);
     if (blocking) return;
     if (input.isDown(bindings.jump)) fighter.jump();
     if (input.isDown(bindings.primaryAttack)) fighter.attack(enemy);
-    // if (special && enemy.hp > 0 && fighter.hp > 0) fighter.shootSpecial(enemy);
+    if (special && enemy.hp > 0 && fighter.hp > 0) fighter.shootSpecial?.(enemy);
     // Grounding, cooldowns, energy and hit-stun restrictions belong to the Model.
   }
 }

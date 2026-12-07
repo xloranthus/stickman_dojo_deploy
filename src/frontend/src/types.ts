@@ -36,6 +36,7 @@ export interface GameEvents {
   MATCH_ENDED: { type: 'MATCH_ENDED'; winnerId: Winner };
   DAMAGE_DEALT: { type: 'DAMAGE_DEALT'; attackerId: PlayerId; damage: number };
   BLOCK_EXECUTED: { type: 'BLOCK_EXECUTED'; defenderId: PlayerId };
+  PICKUP_COLLECTED: { type: 'PICKUP_COLLECTED'; playerId: PlayerId };
   PROJECTILE_SPAWNED: { type: 'PROJECTILE_SPAWNED'; ownerId: PlayerId };
   MATCH_SAVE_FAILED: { type: 'MATCH_SAVE_FAILED'; matchId: string; error: unknown };
 }

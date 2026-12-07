@@ -100,3 +100,145 @@
 **Dolgoztak rajta:** ÉRTEKES Lóránt Attila, KISHALMI Levente, KNYIHÁR Roland János, NAGY Kristóf Antal  
 **Haladás:** 100%  
 **Kész:**  Backend és frontend build-elhető és a menü oldalak és a lövedékek kivételével a játék működik.
+
+--------------------------------------------------------------------------------
+
+# Heti státusz
+
+**Projekt:** Stickman dojo Projekt  
+**Riport időszak:** 2026. oktober 2. - 2026. november 8.  
+**Riportot készítette:** Kishalmi Levente  
+
+## Összefoglalás
+
+**Ütem:** Megfelelő  
+**Rövid értékelés:** Deploy-olás megcsinálása.
+
+## Haladás
+
+### F-009: Deploy-olás  
+**Git branch:** https://github.com/xloranthus/stickman_dojo_deploy/tree/main  
+**Dolgoztak rajta:** ÉRTEKES Lóránt Attila  
+**Haladás:** 100%  
+**Kész:**   Kész a deployolás. 
+
+--------------------------------------------------------------------------------------------------
+
+# Heti státusz
+
+**Projekt:** Stickman dojo Projekt  
+**Riport időszak:** 2026. november 8. - 2026. november 15.  
+**Riportot készítette:** Kishalmi Levente  
+
+## Összefoglalás
+
+**Ütem:** Megfelelő  
+**Rövid értékelés:** OVRT-P2-maythebruteforcebewithyou-tervek.pdf, és a hozzátartozó diagramok készen vannak.
+
+## Haladás
+
+### F-010: Deployment diagram  
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/doc/deployment_diagram  
+**Dolgoztak rajta:** NAGY Kristóf Antal  
+**Haladás:** 100%  
+**Kész:**   Kész a diagram. 
+
+### F-011: Visitor class diagram 
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/blob/master/doc/class_diagram/P2_Visitor_Class_Diagram.jpg  
+**Dolgoztak rajta:** NAGY Kristóf Antal, KISHALMI Levente  
+**Haladás:** 100%  
+**Kész:**   Kész a diagram. 
+
+### F-012: FighterState class diagram  
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/blob/master/doc/class_diagram/P2_fighterstate_classdiagram.png  
+**Dolgoztak rajta:** ÉRTEKES Lóránt Attila  
+**Haladás:** 100%  
+**Kész:**   Kész a diagram. 
+
+### F-013: Observer sequence diagram  
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/blob/master/doc/sequence_diagram/P2_observer_sequencediagram.png  
+**Dolgoztak rajta:** ÉRTEKES Lóránt Attila  
+**Haladás:** 100%  
+**Kész:**   Kész a diagram. 
+
+### F-014: OVRT-P2-maythebruteforcebewithyou-tervek.pdf összerakása  
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/blob/master/doc/OVRT-P2-MayTheBruteforceBeWithYou-tervek.pdf  
+**Dolgoztak rajta:** ÉRTEKES Lóránt Attila  
+**Haladás:** 100%  
+**Kész:**   Kész a pdf. 
+
+--------------------------------------------------------------------------------------------------
+
+# Heti státusz
+
+**Projekt:** Stickman dojo Projekt  
+**Riport időszak:** 2026. november 16. - 2026. november 22.  
+**Riportot készítette:** Kishalmi Levente  
+
+## Összefoglalás  
+
+**Ütem:** Megfelelő  
+**Rövid értékelés:** A view fejlesztése megfelelően halad.  
+
+## Haladás
+
+### F-015: Képekkel megjelenítendő háttér és harcosok  
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/src/frontend/src/view   
+**Dolgoztak rajta:** KISHALMI Levente  
+**Haladás:** 100%  
+**Kész:**   Kész a feladat. 
+
+--------------------------------------------------------------------------------------------------
+
+# Heti státusz
+
+**Projekt:** Stickman dojo Projekt  
+**Riport időszak:** 2026. november 23. - 2026. november 29.  
+**Riportot készítette:** Kishalmi Levente  
+
+## Összefoglalás  
+
+**Ütem:** Megfelelő  
+**Rövid értékelés:** A backend fejlesztése megfelelően halad.  
+
+## Haladás
+
+### F-016: Backend adatgyűjtés refaktorálása és ranglista generálás megvalósítása  
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/src/backend  
+**Dolgoztak rajta:** NAGY Kristóf Antal   
+**Haladás:** 100%  
+**Kész:**   Kész a feladat. 
+
+--------------------------------------------------------------------------------------------------
+
+# Heti státusz
+
+**Projekt:** Stickman dojo Projekt  
+**Riport időszak:** 2026. november 30. - 2026. december 6.  
+**Riportot készítette:** Kishalmi Levente  
+
+## Összefoglalás  
+
+**Ütem:** Megfelelő  
+**Rövid értékelés:** A projekt befejezése megfelelően halad.  
+
+## Haladás
+
+### F-017: Sound effect power up, projectile, hp és mana bar frísítése  
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/src/frontend   
+**Dolgoztak rajta:** KNYIHÁR Roland János   
+**Haladás:** 100%  
+**Kész:**   Kész a feladat. 
+
+### F-018: Register, login, backend élesítése, név + pin  
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/src   
+**Dolgoztak rajta:** NAGY Kristóf Antal   
+**Haladás:** 100%  
+**Kész:**   Kész a feladat. 
+
+### F-019: Menük és képernyők, Pályaválasztás, State minta, Éles frontend  
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/src/frontend   
+**Dolgoztak rajta:** ÉRTEKES Lóránt Attila   
+**Haladás:** 100%  
+**Kész:**   Kész a feladat. 
+

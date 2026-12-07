@@ -1,21 +1,33 @@
 import { EventBus } from '../eventBus.ts';
 import type { ControlledFighter } from '../controller/contracts.ts';
 import type { PlayerId } from '../types.ts';
+import type { PowerUpKind } from './PowerUpManager.ts';
+import type { ProjectileManager } from './ProjectileManager.ts';
+import {
+  type FighterAnimState,
+  type IFighterState,
+  type FighterContext,
+  IdleState,
+  MidAirState,
+} from './FighterState.ts';
+
+// Re-export so external consumers that imported FighterState from here still compile.
+export type { FighterAnimState };
 
 // Game-balance constants (all values are per-frame at 60 fps)
-const MOVE_SPEED      = 4;    // px per frame
-const JUMP_VELOCITY   = -15;  // px per frame (negative = upward)
 const ATTACK_DAMAGE    = 10;
 const ATTACK_COOLDOWN  = 30;   // frames (~0.5 s)
 const ATTACK_DURATION  = 20;   // frames the attacking state is shown
-const BLOCK_REDUCTION  = 0.5;  // damage multiplier while blocking (50%)
+const BLOCK_REDUCTION  = 0.3;  // damage multiplier while blocking (70% damage reduction)
+const SHOT_COST = 25;
+const SHOT_COOLDOWN = 45; // 0.75 seconds
+const BOOSTED_SHOT_COOLDOWN = 18; // 0.3 seconds during mana boost
+const ENERGY_REGEN_INTERVAL = 30; // 1 mana every 0.5 seconds
 
 // Hitbox: the rectangle projected in front of the attacker.
 const HITBOX_WIDTH     = 60;   // px, reach of the swing
 const HITBOX_HEIGHT    = 50;   // px, vertical coverage of the swing
 const HITBOX_OFFSET_Y  = 30;   // px, upward offset from feet (mid-body level)
-
-export type FighterState = 'idle' | 'walking' | 'jumping' | 'blocking' | 'attacking';
 
 export interface FighterOptions {
   id: PlayerId;
@@ -24,6 +36,7 @@ export interface FighterOptions {
   startX: number;
   startY: number;
   eventBus?: EventBus;
+  projectiles?: ProjectileManager;
 }
 
 /**
@@ -35,32 +48,65 @@ export interface FighterOptions {
  * PhysicsEngine resets velocityX = 0 before applying motion each frame,
  * so the fighter stops naturally when no move key is held.
  */
-export class Fighter implements ControlledFighter {
+export class Fighter implements ControlledFighter, FighterContext {
   // ControlledFighter contract
   readonly id: PlayerId;
   readonly name: string;
   readonly color: string;
   hp: number;
   readonly maxHp: number = 100;
+  readonly maxEnergy = 100;
+  energy = this.maxEnergy;
+  private shotCooldownTimer = 0;
+  private energyRegenTimer = 0;
+  private readonly projectiles?: ProjectileManager;
 
   // FighterRenderState extras (read by FighterRenderer)
   x: number;
   y: number;
   facing: 'left' | 'right';
-  currentState: FighterState;
+  currentState: FighterAnimState;
   readonly width  = 34;
   readonly height = 76;
   attackProgress  = 0;
+
+  // ── State machine ──────────────────────────────────────────────────────────
+  /** The currently active state object. Starts in IdleState. */
+  private state: IFighterState = IdleState.getInstance();
+
+  /** Called by state objects to trigger a transition. */
+  setState(newState: IFighterState): void {
+    this.state = newState;
+  }
 
   // Physics state (read/written by PhysicsEngine)
   velocityX = 0;
   velocityY = 0;
   isGrounded = false;
 
-  private attackCooldownTimer = 0;
-  private attackDurationTimer = 0;
-  private readonly startX: number;
-  private readonly startY: number;
+  // These four timers must be accessible to FighterContext (state objects).
+  attackCooldownTimer = 0;
+  attackDurationTimer = 0;
+  movedThisFrame = false;
+  private invulnerabilityTimer = 0;
+  private doubleDamageTimer = 0;
+  private manaRegenBoostTimer = 0;
+
+  get invulnerabilitySeconds(): number { return this.invulnerabilityTimer / 60; }
+  get doubleDamageSeconds(): number { return this.doubleDamageTimer / 60; }
+  get manaRegenSeconds(): number { return this.manaRegenBoostTimer / 60; }
+
+  /** Healing is immediate; repeated timed pickups refresh without stacking. */
+  applyPowerUp(kind: PowerUpKind): void {
+    if (this.isDead()) return;
+    if (kind === 'invulnerability') this.invulnerabilityTimer = 300;
+    else if (kind === 'doubleDamage') this.doubleDamageTimer = 300;
+    else if (kind === 'manaRegen') this.manaRegenBoostTimer = 300;
+    else this.hp = Math.min(this.maxHp, this.hp + (kind === 'largeHeal' ? 40 : 20));
+    this.bus.emit({ type: 'PICKUP_COLLECTED', playerId: this.id });
+  }
+  private startX: number;
+  private startY: number;
   private readonly bus: EventBus;
 
   constructor(options: FighterOptions) {
@@ -75,22 +121,21 @@ export class Fighter implements ControlledFighter {
     this.facing = options.id === 1 ? 'right' : 'left';
     this.currentState = 'idle';
     this.bus    = options.eventBus ?? EventBus.getInstance();
+    this.projectiles = options.projectiles;
   }
 
-  // --- movement ---
+  // --- movement (delegated to current state) ---
 
   /** Sets velocity leftward for this frame. PhysicsEngine resets it next frame. */
   moveLeft(): void {
-    if (!this.canMove()) return;
-    this.velocityX = -MOVE_SPEED;
-    if (this.isGrounded) this.currentState = 'walking';
+    if (this.isDead()) return;
+    this.state.moveLeft(this);
   }
 
   /** Sets velocity rightward for this frame. PhysicsEngine resets it next frame. */
   moveRight(): void {
-    if (!this.canMove()) return;
-    this.velocityX = MOVE_SPEED;
-    if (this.isGrounded) this.currentState = 'walking';
+    if (this.isDead()) return;
+    this.state.moveRight(this);
   }
 
   /**
@@ -99,25 +144,34 @@ export class Fighter implements ControlledFighter {
    */
   setBlocking(blocking: boolean): void {
     if (this.isDead()) return;
-    if (blocking) {
-      this.velocityX = 0;
-      this.currentState = 'blocking';
-    } else {
-      if (this.currentState === 'blocking') this.currentState = 'idle';
-    }
+    this.state.block(this, blocking);
   }
 
   jump(): void {
-    if (!this.isGrounded || !this.canMove()) return;
-    this.velocityY = JUMP_VELOCITY;
-    this.isGrounded = false;
-    this.currentState = 'jumping';
+    if (this.isDead() || !this.isGrounded) return;
+    this.state.jump(this);
   }
 
-  // --- combat ---
+  // --- combat (delegated to current state) ---
 
   attack(enemy: ControlledFighter): void {
-    if (this.isDead() || this.isBlocking() || this.attackCooldownTimer > 0) return;
+    if (this.isDead()) return;
+    this.state.attack(this, enemy);
+  }
+
+  shootSpecial(enemy: ControlledFighter): void {
+    if (this.isDead()) return;
+    this.state.shootSpecial(this, enemy);
+  }
+
+  // --- FighterContext combat helpers (called back by state objects) ---
+
+  /**
+   * Executes the actual melee attack logic.
+   * Called by IdleState.attack() and MidAirState.attack() — both allow attacking.
+   */
+  executeAttack(enemy: ControlledFighter): void {
+    if (this.attackCooldownTimer > 0) return;
 
     this.currentState = 'attacking';
     this.attackDurationTimer = ATTACK_DURATION;
@@ -126,93 +180,100 @@ export class Fighter implements ControlledFighter {
 
     const enemyFighter = enemy as Fighter;
     if (this.hitboxOverlapsHurtbox(enemyFighter) && enemy.hp > 0) {
-      const isEnemyBlocking = enemyFighter.currentState === 'blocking';
-      const damage = isEnemyBlocking ? ATTACK_DAMAGE * BLOCK_REDUCTION : ATTACK_DAMAGE;
-
-      enemyFighter.hp = Math.max(0, enemy.hp - damage);
-      this.bus.emit({ type: 'DAMAGE_DEALT', attackerId: this.id, damage });
-
-      if (isEnemyBlocking) {
-        this.bus.emit({ type: 'BLOCK_EXECUTED', defenderId: enemy.id });
-      }
-
-      if (enemy.hp <= 0) {
-        this.bus.emit({ type: 'MATCH_ENDED', winnerId: this.id });
-      }
+      enemyFighter.receiveHit(this.id, ATTACK_DAMAGE * (this.doubleDamageTimer > 0 ? 2 : 1));
     }
+  }
+
+  /**
+   * Executes the actual ranged attack logic.
+   * Called by IdleState.shootSpecial() and MidAirState.shootSpecial().
+   */
+  executeShootSpecial(enemy: ControlledFighter): void {
+    const cooldownRemaining = this.shotCooldownTimer - (this.manaRegenBoostTimer > 0
+      ? SHOT_COOLDOWN - BOOSTED_SHOT_COOLDOWN : 0);
+    if (!this.projectiles || enemy.hp <= 0 ||
+        cooldownRemaining > 0 || this.energy < SHOT_COST) return;
+    const target = enemy as Fighter;
+    this.facing = target.x >= this.x ? 'right' : 'left';
+    this.energy -= SHOT_COST;
+    this.shotCooldownTimer = SHOT_COOLDOWN;
+    this.projectiles.spawn(this, ATTACK_DAMAGE * (this.doubleDamageTimer > 0 ? 2 : 1));
+    this.bus.emit({ type: 'PROJECTILE_SPAWNED', ownerId: this.id });
+  }
+
+  /** Shared melee/projectile resolution; combat events precede match completion. */
+  receiveHit(attackerId: PlayerId, baseDamage: number): void {
+    if (this.isDead() || this.invulnerabilityTimer > 0) return;
+    const blocking = this.currentState === 'blocking';
+    const damage = baseDamage * (blocking ? BLOCK_REDUCTION : 1);
+    this.hp = Math.max(0, this.hp - damage);
+    this.bus.emit({ type: 'DAMAGE_DEALT', attackerId, damage });
+    if (blocking) this.bus.emit({ type: 'BLOCK_EXECUTED', defenderId: this.id });
+    if (this.isDead()) this.bus.emit({ type: 'MATCH_ENDED', winnerId: attackerId });
   }
 
   // --- per-frame update ---
 
   /**
-   * Advances timers and resolves state transitions.
+   * Advances timers, then delegates state transitions to the active state.
    * Called by GameLoop after PhysicsEngine.update().
    */
   update(enemy: ControlledFighter): void {
     if (this.isDead()) return;
 
+    // ── Tick all timers ────────────────────────────────────────────────────
+    if (this.shotCooldownTimer > 0) this.shotCooldownTimer--;
+    if (++this.energyRegenTimer >= ENERGY_REGEN_INTERVAL) {
+      this.energy = Math.min(this.maxEnergy, this.energy + (this.manaRegenBoostTimer > 0 ? 5 : 1));
+      this.energyRegenTimer = 0;
+    }
+    if (this.manaRegenBoostTimer > 0) this.manaRegenBoostTimer--;
+    if (this.invulnerabilityTimer > 0) this.invulnerabilityTimer--;
+    if (this.doubleDamageTimer > 0) this.doubleDamageTimer--;
     if (this.attackCooldownTimer > 0) this.attackCooldownTimer--;
-    if (this.attackDurationTimer > 0) {
-      this.attackDurationTimer--;
-      this.attackProgress = 1 - this.attackDurationTimer / ATTACK_DURATION;
-      if (this.attackDurationTimer === 0) {
-        this.attackProgress = 0;
-        this.currentState = this.isGrounded ? 'idle' : 'jumping';
-      }
-    }
 
-    // Auto-transition walking -> idle when not moving horizontally.
-    if (this.currentState === 'walking' && this.velocityX === 0) {
-      this.currentState = 'idle';
-    }
+    // ── Delegate state transitions / per-frame logic to the active state ──
+    this.state.update(this, enemy);
 
-    // Sync jumping state with grounded flag set by PhysicsEngine.
-    if (!this.isGrounded &&
-        this.currentState !== 'attacking' &&
-        this.currentState !== 'blocking') {
-      this.currentState = 'jumping';
-    }
-    if (this.isGrounded && this.currentState === 'jumping') {
-      this.currentState = 'idle';
-    }
-
-    // Always face the enemy.
-    const enemyFighter = enemy as Fighter;
-    if (typeof enemyFighter.x === 'number') {
-      this.facing = enemyFighter.x >= this.x ? 'right' : 'left';
-    }
+    // ── Reset per-frame flag after state.update() has read it ─────────────
+    this.movedThisFrame = false;
   }
 
   // --- round reset ---
 
   /** Restores the fighter to full health and starting position for a new round. */
+  setSpawn(x: number, y: number): void {
+    this.startX = x;
+    this.startY = y;
+  }
+
   reset(): void {
     this.hp = this.maxHp;
+    this.energy = this.maxEnergy;
+    this.shotCooldownTimer = 0;
+    this.energyRegenTimer = 0;
+    this.manaRegenBoostTimer = 0;
     this.x  = this.startX;
     this.y  = this.startY;
     this.velocityX = 0;
     this.velocityY = 0;
     this.isGrounded = false;
     this.attackCooldownTimer = 0;
+    this.invulnerabilityTimer = 0;
+    this.doubleDamageTimer = 0;
     this.attackDurationTimer = 0;
+    this.movedThisFrame = false;
     this.attackProgress = 0;
     this.facing = this.id === 1 ? 'right' : 'left';
     this.currentState = 'idle';
+    this.state = IdleState.getInstance();
   }
 
   // --- private helpers ---
 
-  private isDead(): boolean {
+  /** Used internally and exposed to FighterContext so states can guard on it. */
+  isDead(): boolean {
     return this.hp <= 0;
-  }
-
-  private isBlocking(): boolean {
-    return this.currentState === 'blocking';
-  }
-
-  /** Returns true when the fighter is allowed to initiate movement. */
-  private canMove(): boolean {
-    return !this.isDead() && !this.isBlocking();
   }
 
   /**

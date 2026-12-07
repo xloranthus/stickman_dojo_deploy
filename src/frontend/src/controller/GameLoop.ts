@@ -17,6 +17,8 @@ export interface GameLoopOptions {
   updateProjectiles: (fighters: readonly ControlledFighter[]) => void;
   drawArena: () => void;
   drawProjectiles: () => void;
+  updatePowerUps?: () => void;
+  drawPowerUps?: () => void;
   drawFighter: (fighter: ControlledFighter) => void;
   updateHUD: (fighters: readonly ControlledFighter[], elapsed: number, stats: MatchStats) => void;
   scheduler?: FrameScheduler;
@@ -83,6 +85,7 @@ export class GameLoop {
       if (!this.running) return;
       const fighters = options.controllers.map(controller => controller.fighter);
       options.drawArena();
+      options.drawPowerUps?.();
       options.drawProjectiles();
       for (const fighter of fighters) options.drawFighter(fighter);
       options.updateHUD(fighters, match.getElapsedSeconds(), options.stats);
@@ -105,6 +108,7 @@ export class GameLoop {
       () => p1.fighter.update(p2.fighter),
       () => p2.fighter.update(p1.fighter),
       () => options.updateProjectiles([p1.fighter, p2.fighter]),
+      () => options.updatePowerUps?.(),
     ];
     for (const step of steps) {
       if (!this.running || !options.matchController.isPlaying) break;

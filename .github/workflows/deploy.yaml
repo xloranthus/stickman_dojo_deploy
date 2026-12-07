@@ -24,6 +24,8 @@ jobs:
         run: npm ci
 
       - name: Build project
+        env:
+          VITE_API_URL: https://stickman-dojo-api.onrender.com
         working-directory: src/frontend
         run: npm run build
 

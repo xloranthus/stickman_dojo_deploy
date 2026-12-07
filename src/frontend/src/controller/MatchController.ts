@@ -1,4 +1,5 @@
 import { EventBus } from '../eventBus.ts';
+import { SoundEffect } from './SoundEffect.ts';
 import type { GameEvents, MatchPayload, PlayerMatchData, RoundScores } from '../types.ts';
 import type { BackendApiClient, ControlledFighter, InputSource, MatchHUD, MatchStats } from './contracts.ts';
 
@@ -19,8 +20,9 @@ export interface MatchControllerOptions {
 export class MatchController {
   private scores: RoundScores = { p1: 0, p2: 0 };
   private startTime = 0;
+  private activeSince = 0;
   private elapsed = 0;
-  private state: 'ready' | 'playing' | 'ended' = 'ready';
+  private state: 'ready' | 'playing' | 'paused' | 'ended' = 'ready';
   private matchId = '';
   private timestamp = '';
   private result: MatchPayload | null = null;
@@ -28,6 +30,7 @@ export class MatchController {
   private readonly bus: EventBus;
   private readonly now: () => number;
   private readonly unsubscribe: () => void;
+  private readonly soundEffect: SoundEffect;
   private save: Promise<void> = Promise.resolve();
   private readonly options: MatchControllerOptions;
 
@@ -39,6 +42,7 @@ export class MatchController {
     this.bus = options.eventBus ?? EventBus.getInstance();
     this.now = options.now ?? (() => performance.now());
     this.unsubscribe = this.bus.subscribe('MATCH_ENDED', event => this.onMatchEnded(event));
+    this.soundEffect = new SoundEffect(this.bus);
   }
 
   get roundScores(): Readonly<RoundScores> { return { ...this.scores }; }
@@ -48,6 +52,28 @@ export class MatchController {
   get saveCompleted(): Promise<void> { return this.save; }
   get lastMatchPayload(): MatchPayload | null {
     return this.result ? structuredClone(this.result) : null;
+  }
+
+  get isPaused(): boolean { return this.state === 'paused' && !this.disposed; }
+
+  pause(): void {
+    if (!this.isPlaying) return;
+    this.elapsed = this.getElapsedSeconds();
+    this.state = 'paused';
+  }
+
+  resume(): void {
+    if (!this.isPaused) return;
+    this.activeSince = this.now();
+    this.state = 'playing';
+  }
+
+  leaveMatch(): void {
+    this.state = 'ready';
+    this.result = null;
+    this.elapsed = 0;
+    this.scores = { p1: 0, p2: 0 };
+    this.options.hud?.updateRoundScore(this.roundScores);
   }
 
   startNewRound(): void {
@@ -60,6 +86,7 @@ export class MatchController {
     this.matchId = (this.options.createMatchId ?? (() => crypto.randomUUID()))();
     this.timestamp = (this.options.timestamp ?? (() => new Date().toISOString()))();
     this.startTime = this.now();
+    this.activeSince = this.startTime;
     this.elapsed = 0;
     this.result = null;
     this.state = 'playing';
@@ -104,12 +131,13 @@ export class MatchController {
   }
 
   getElapsedSeconds(): number {
-    return this.isPlaying ? Math.max(0, (this.now() - this.startTime) / 1000) : this.elapsed;
+    return this.elapsed + (this.isPlaying ? Math.max(0, (this.now() - this.activeSince) / 1000) : 0);
   }
 
   dispose(): void {
     this.elapsed = this.getElapsedSeconds();
     this.disposed = true;
     this.unsubscribe();
+    this.soundEffect.dispose();
   }
 }

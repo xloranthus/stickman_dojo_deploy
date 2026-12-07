@@ -1,12 +1,11 @@
 import type { KeyBindings } from '../types.ts';
 import type { InputSource } from './contracts.ts';
 
-export const PLAYER_ONE_BINDINGS: Readonly<KeyBindings> = Object.freeze({
+export const DEFAULT_KEY_BINDINGS_P1: Readonly<KeyBindings> = Object.freeze({
   left: 'a', right: 'd', jump: 'w', block: 's', primaryAttack: 'f', specialAttack: 'g',
 });
-export const PLAYER_TWO_BINDINGS: Readonly<KeyBindings> = Object.freeze({
-  left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', block: 'ArrowDown',
-  primaryAttack: 'l', specialAttack: 'k',
+export const DEFAULT_KEY_BINDINGS_P2: Readonly<KeyBindings> = Object.freeze({
+  left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', block: 'ArrowDown', primaryAttack: 'k', specialAttack: 'l',
 });
 
 /** Tracks physical key holds separately so consume() cannot be undone by auto-repeat. */

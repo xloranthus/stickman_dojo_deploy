@@ -1,0 +1,24 @@
+# Render Blueprint – a Stickman Dojo FastAPI backend (ingyenes csomag).
+# Render dashboard → New → Blueprint → válaszd ki ezt a repót.
+services:
+  - type: web
+    name: stickman-dojo-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./src/backend/Dockerfile
+    dockerContext: ./src/backend
+    healthCheckPath: /health
+    # csak a backend változásai indítsanak új deployt
+    buildFilter:
+      paths:
+        - src/backend/**
+    envVars:
+      - key: DATABASE_URL        # a Neon connection string – a dashboardon kell megadni
+        sync: false
+      - key: CORS_ORIGINS        # pl. https://felhasznalo.github.io
+        sync: false
+      - key: SECRET_KEY          # a Render generál egy véletlen értéket
+        generateValue: true
+      - key: REQUIRE_PLAYER_TOKENS
+        value: "false"

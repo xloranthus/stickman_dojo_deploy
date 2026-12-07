@@ -11,6 +11,7 @@ export interface ControlledFighter {
   jump(): void;
   setBlocking(blocking: boolean): void;
   attack(enemy: ControlledFighter): void;
+  shootSpecial?(enemy: ControlledFighter): void;
   update(enemy: ControlledFighter): void;
   reset(): void;
 }
@@ -28,6 +29,8 @@ export interface MatchStats {
   readonly p2DamageDealt: number;
   readonly p2Hits: number;
   readonly p2Blocks: number;
+  readonly p1Pickups?: number;
+  readonly p2Pickups?: number;
   reset(): void;
 }
 

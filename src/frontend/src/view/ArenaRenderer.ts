@@ -1,3 +1,5 @@
+import { mapBackground } from './mapBackground.ts';
+
 export interface ArenaPlatform {
   readonly x: number;
   readonly y: number;
@@ -11,18 +13,31 @@ const GROUND_COLORS = {
   stripe: 'rgba(255, 255, 255, 0.08)',
 } as const;
 
-/** Draws the arena background and its platform rectangles without changing them. */
 export class ArenaRenderer {
-  draw(ctx: CanvasRenderingContext2D, platforms: readonly ArenaPlatform[]): void {
+  private static readonly INSTANCE = new ArenaRenderer();
+  public static get instance(): ArenaRenderer {
+    return ArenaRenderer.INSTANCE;
+  }
+  private constructor() {}
+
+  draw(ctx: CanvasRenderingContext2D, platforms: readonly ArenaPlatform[], theme?: Record<string, string>, mapId = 'dojo'): void {
     const { width, height } = ctx.canvas;
-    this.drawBackground(ctx, width, height);
+    const image = mapBackground(mapId);
+    if (image?.complete && image.naturalWidth) {
+      ctx.drawImage(image, 0, 0, width, height);
+    } else if (theme?.background) {
+      ctx.fillStyle = theme.background;
+      ctx.fillRect(0, 0, width, height);
+    } else {
+      this.drawBackground(ctx, width, height);
+    }
 
     for (const platform of platforms) {
       this.validatePlatform(platform);
       if (platform.y + platform.height >= height) {
-        this.drawGround(ctx, platform);
+        this.drawGround(ctx, platform, theme?.ground);
       } else {
-        this.drawFloatingPlatform(ctx, platform);
+        this.drawFloatingPlatform(ctx, platform, theme?.platform);
       }
     }
   }
@@ -54,8 +69,8 @@ export class ArenaRenderer {
     ctx.fill();
   }
 
-  private drawGround(ctx: CanvasRenderingContext2D, platform: ArenaPlatform): void {
-    ctx.fillStyle = GROUND_COLORS.fill;
+  private drawGround(ctx: CanvasRenderingContext2D, platform: ArenaPlatform, color?: string): void {
+    ctx.fillStyle = color ?? GROUND_COLORS.fill;
     ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
     ctx.fillStyle = GROUND_COLORS.top;
     ctx.fillRect(platform.x, platform.y, platform.width, Math.min(7, platform.height));
@@ -65,10 +80,10 @@ export class ArenaRenderer {
     }
   }
 
-  private drawFloatingPlatform(ctx: CanvasRenderingContext2D, platform: ArenaPlatform): void {
+  private drawFloatingPlatform(ctx: CanvasRenderingContext2D, platform: ArenaPlatform, color?: string): void {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
     ctx.fillRect(platform.x + 4, platform.y + 5, platform.width, platform.height);
-    ctx.fillStyle = '#513b31';
+    ctx.fillStyle = color ?? '#513b31';
     ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
     ctx.fillStyle = '#bb8954';
     ctx.fillRect(platform.x, platform.y, platform.width, Math.min(6, platform.height));

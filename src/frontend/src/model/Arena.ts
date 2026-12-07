@@ -1,5 +1,13 @@
 import { Platform } from './Platform.ts';
 
+/** Egy platform a pálya-elrendezésben (pl. a backend /api/v1/maps/{id} válaszából). */
+export interface ArenaLayoutPlatform {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface ArenaOptions {
   canvasWidth?: number;
   canvasHeight?: number;
@@ -20,7 +28,12 @@ export interface ArenaOptions {
 export class Arena {
   readonly canvasWidth: number;
   readonly canvasHeight: number;
-  readonly platforms: readonly Platform[];
+  private currentPlatforms: readonly Platform[];
+
+  /** Az aktuális pálya platformjai (alapból a beépített Dojo-elrendezés). */
+  get platforms(): readonly Platform[] {
+    return this.currentPlatforms;
+  }
 
   /** X center of Player 1's spawn position. */
   readonly p1StartX: number;
@@ -66,11 +79,24 @@ export class Arena {
       floatHeight,
     );
 
-    this.platforms = [ground, leftPlat, rightPlat, centerPlat];
+    this.currentPlatforms = [ground, leftPlat, rightPlat, centerPlat];
 
     // Spawn fighters symmetrically on the ground, a quarter of the way in from each side.
     this.p1StartX = Math.round(canvasWidth * 0.25);
     this.p2StartX = Math.round(canvasWidth * 0.75);
+  }
+
+  /**
+   * Lecseréli a pálya elrendezését (pályaválasztás). A kezdőpozíciók nem változnak,
+   * ezért a pályának a vászon teljes szélességében talajt kell adnia a groundY magasságban.
+   */
+  useLayout(layout: readonly ArenaLayoutPlatform[]): void {
+    const platforms = layout.map(p => new Platform(p.x, p.y, p.width, p.height));
+    const hasGround = platforms.some(p => p.top === this.groundY && p.left <= 0 && p.right >= this.canvasWidth);
+    if (!hasGround) {
+      throw new RangeError('A pályának teljes szélességű talaj kell a vászon alján.');
+    }
+    this.currentPlatforms = platforms;
   }
 
   /**

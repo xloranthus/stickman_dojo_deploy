@@ -8,12 +8,13 @@ interface PlayerHudElements {
   readonly hpBar: HTMLElement;
   readonly hpValue: HTMLElement;
   readonly energyBar: HTMLElement;
+  readonly energyValue: HTMLElement;
   readonly damage: HTMLElement;
   readonly hits: HTMLElement;
   readonly blocks: HTMLElement;
+  readonly pickups: HTMLElement;
 }
 
-/** Updates cached HUD DOM nodes; selectors are rooted in the supplied document/container. */
 export class HUDRenderer implements MatchHUD {
   private readonly players: readonly [PlayerHudElements, PlayerHudElements];
   private readonly timer: HTMLElement;
@@ -52,10 +53,12 @@ export class HUDRenderer implements MatchHUD {
     }
 
     const energy = Math.max(0, Math.min(maxEnergy, fighter.energy));
-    const bar = this.getPlayer(fighter.id).energyBar;
+    const elements = this.getPlayer(fighter.id);
+    const bar = elements.energyBar;
     bar.style.width = `${(energy / maxEnergy) * 100}%`;
     bar.setAttribute('aria-valuenow', String(energy));
     bar.setAttribute('aria-valuemax', String(maxEnergy));
+    elements.energyValue.textContent = `${Math.floor(energy)} / ${maxEnergy}`;
   }
 
   updateTimer(elapsedSeconds: number): void {
@@ -83,6 +86,8 @@ export class HUDRenderer implements MatchHUD {
       ['damage', stats.p2DamageDealt],
       ['hits', stats.p2Hits],
       ['blocks', stats.p2Blocks],
+      ['pickups', stats.p1Pickups ?? 0],
+      ['pickups', stats.p2Pickups ?? 0],
     ];
     for (const [field, value] of values) {
       if (!Number.isFinite(value) || value < 0) {
@@ -99,6 +104,7 @@ export class HUDRenderer implements MatchHUD {
       elements.damage.textContent = String(playerStats[0]);
       elements.hits.textContent = String(playerStats[1]);
       elements.blocks.textContent = String(playerStats[2]);
+      elements.pickups.textContent = String(index === 0 ? stats.p1Pickups ?? 0 : stats.p2Pickups ?? 0);
     }
   }
 
@@ -108,9 +114,11 @@ export class HUDRenderer implements MatchHUD {
       hpBar: this.requireElement(root, `${player}[data-hud="hp-bar"]`),
       hpValue: this.requireElement(root, `${player}[data-hud="hp-value"]`),
       energyBar: this.requireElement(root, `${player}[data-hud="energy-bar"]`),
+      energyValue: this.requireElement(root, `${player}[data-hud="energy-value"]`),
       damage: this.requireElement(root, `${player}[data-stat="damage"]`),
       hits: this.requireElement(root, `${player}[data-stat="hits"]`),
       blocks: this.requireElement(root, `${player}[data-stat="blocks"]`),
+      pickups: this.requireElement(root, `${player}[data-stat="pickups"]`),
     };
   }
 
