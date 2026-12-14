@@ -184,6 +184,7 @@ function waitForStart(): void {
 function applyPlayerNames(names: PlayerNames): void {
   (p1 as { name: string }).name = names.p1;
   (p2 as { name: string }).name = names.p2;
+  match.saveEnabled = names.verified; // vendég meccs nem megy a statisztikába
   const label1 = document.querySelector('.player-hud.p1 .player-name');
   const label2 = document.querySelector('.player-hud.p2 .player-name');
   if (label1) label1.textContent = names.p1;

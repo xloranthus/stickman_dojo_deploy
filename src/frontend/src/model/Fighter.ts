@@ -224,7 +224,7 @@ export class Fighter implements ControlledFighter, FighterContext {
     // ── Tick all timers ────────────────────────────────────────────────────
     if (this.shotCooldownTimer > 0) this.shotCooldownTimer--;
     if (++this.energyRegenTimer >= ENERGY_REGEN_INTERVAL) {
-      this.energy = Math.min(this.maxEnergy, this.energy + (this.manaRegenBoostTimer > 0 ? 5 : 1));
+      this.energy = Math.min(this.maxEnergy, this.energy + (this.manaRegenBoostTimer > 0 ? 8 : 1));
       this.energyRegenTimer = 0;
     }
     if (this.manaRegenBoostTimer > 0) this.manaRegenBoostTimer--;

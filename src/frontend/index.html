@@ -126,7 +126,8 @@
       }
       #leaderboard-table {
         width: 100%;
-        border-collapse: collapse;
+        border-collapse: separate;
+        border-spacing: 0 4px;
         font-size: clamp(10px, 1.4vw, 15px);
         color: #fff;
       }
@@ -140,6 +141,23 @@
         position: sticky; top: 0;
         background-color: rgb(12,19,32);
         border-radius: 20%;
+      }
+
+      #leaderboard-table [data-podium="1"] { --rim: #f2c65a; --tint: #514021; }
+      #leaderboard-table [data-podium="2"] { --rim: #bdcadd; --tint: #374253; }
+      #leaderboard-table [data-podium="3"] { --rim: #d79568; --tint: #50352b; }
+      #leaderboard-table [data-podium] td {
+        border-block: 1px solid var(--rim);
+        background: linear-gradient(var(--tint), #131b26);
+      }
+      #leaderboard-table [data-podium] td:first-child {
+        border-left: 4px solid var(--rim);
+        border-radius: 8px 0 0 8px;
+        font-weight: 700;
+      }
+      #leaderboard-table [data-podium] td:last-child {
+        border-right: 1px solid var(--rim);
+        border-radius: 0 8px 8px 0;
       }
 
       /* Leaderboard back button */
@@ -318,8 +336,8 @@
               <tr>
                 <th>Név</th>
                 <th>Győzelem</th>
-                <th>Döntetlen</th>
                 <th>Vereség</th>
+                <th>Győzelmi arány</th>
               </tr>
             </thead>
             <tbody>

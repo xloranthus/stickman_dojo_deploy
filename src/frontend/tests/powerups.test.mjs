@@ -45,10 +45,10 @@ test('mana drop grants five seconds of faster regen, then normal regen resumes',
   for (let i = 0; i < 299; i++) p1.update(p2);
   assert.ok(p1.manaRegenSeconds > 0);
   p1.update(p2);
-  assert.equal(p1.energy, 50);
+  assert.equal(p1.energy, 80);
   assert.equal(p1.manaRegenSeconds, 0);
   for (let i = 0; i < 60; i++) p1.update(p2);
-  assert.equal(p1.energy, 52);
+  assert.equal(p1.energy, 82);
 });
 
 test('mana boost refreshes without stacking, respects max mana and resets each round', () => {
@@ -56,14 +56,14 @@ test('mana boost refreshes without stacking, respects max mana and resets each r
   p1.energy = 20;
   p1.applyPowerUp('manaRegen');
   for (let i = 0; i < 60; i++) p1.update(p2);
-  assert.equal(p1.energy, 30);
+  assert.equal(p1.energy, 36);
   p1.applyPowerUp('manaRegen');
   p1.applyPowerUp('manaRegen');
   p1.applyPowerUp('invulnerability');
   p1.applyPowerUp('doubleDamage');
   assert.equal(p1.manaRegenSeconds, 5);
   for (let i = 0; i < 60; i++) p1.update(p2);
-  assert.equal(p1.energy, 40);
+  assert.equal(p1.energy, 52);
   assert.equal(p1.invulnerabilitySeconds, 4);
   assert.equal(p1.doubleDamageSeconds, 4);
   p1.energy = 99;

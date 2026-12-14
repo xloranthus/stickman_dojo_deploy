@@ -1,5 +1,11 @@
 import type { ApiClient } from '../controller/BackendApiClient.ts';
 
+const winRateFormat = new Intl.NumberFormat('hu-HU', {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
 /**
  * LeaderboardPage – fetches player statistics from the backend and
  * populates the leaderboard table.
@@ -17,11 +23,14 @@ export class LeaderboardPage {
 
   async load(): Promise<void> {
     try {
-      const rows = await this.api.getLeaderboard(50);
+      let rows = await this.api.getLeaderboard(50);
+      rows = rows.filter(row => row.name != "P1" && row.name != "P2");
       this.tbody.replaceChildren();
-      for (const row of rows) {
+      for (let i=0; i <rows.length; ++i) {
+        let row = rows[i];
         const tr = this.tbody.insertRow();
-        for (const value of [row.name, row.wins, row.draws, row.losses]) {
+        if (i >= 0 && i <= 2) tr.dataset.podium = String(i+1);
+        for (const value of [row.name, row.wins, row.losses, winRateFormat.format(row.winRate)]) {
           tr.insertCell().textContent = String(value);
         }
       }

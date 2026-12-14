@@ -236,9 +236,22 @@
 **Haladás:** 100%  
 **Kész:**   Kész a feladat. 
 
-### F-019: Menük és képernyők, Pályaválasztás, State minta, Éles frontend  
-**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/src/frontend   
+### F-019: Főmenü, beállítások menü, ranglista menü
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/src/frontend  
 **Dolgoztak rajta:** ÉRTEKES Lóránt Attila   
 **Haladás:** 100%  
-**Kész:**   Kész a feladat. 
+**Kész:**   Kész a feladat.  
+
+### F-020: Frontend deployment Github Pages-re
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/src/frontend  
+**Dolgoztak rajta:** ÉRTEKES Lóránt Attila   
+**Haladás:** 100%  
+**Kész:**   Kész a feladat.  
+
+
+### F-021: P2 implementáció dokumentációja és prezentációja
+**Git branch:** https://github.com/szte-ovrt-2026/projekt-maythebruteforcebewithyou/tree/master/doc
+**Dolgoztak rajta:** ÉRTEKES Lóránt Attila   
+**Haladás:** 100%  
+**Kész:**   Kész a feladat.  
 

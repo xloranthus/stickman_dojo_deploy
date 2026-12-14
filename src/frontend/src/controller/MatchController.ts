@@ -33,6 +33,8 @@ export class MatchController {
   private readonly soundEffect: SoundEffect;
   private save: Promise<void> = Promise.resolve();
   private readonly options: MatchControllerOptions;
+  /** false vendég (P1 / P2) játéknál: az eredmény nem kerül a backendre, így a ranglistára sem. */
+  saveEnabled = true;
 
   constructor(options: MatchControllerOptions) {
     this.options = options;
@@ -121,7 +123,7 @@ export class MatchController {
     this.result = payload;
     this.options.hud?.updateRoundScore(this.roundScores);
     const api = this.options.api;
-    if (api) {
+    if (api && this.saveEnabled) {
       // Capture this round before a rematch can reset fighters or statistics.
       this.save = Promise.resolve().then(() => api.postMatch(structuredClone(payload))).then(
         () => undefined,
